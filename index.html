@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Momento — cards that don't just sit there</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --accent:#7C5CFF;
+    --accent-2:#FF6B9D;
+    --ink:#241E4E;
+    --bg:#FFF8ED;
+    --card-bg:#FFFFFF;
+    --sun:#FFD23F;
+    --mint:#2EC4B6;
+    --coral:#FF6B9D;
+    --grape:#7C5CFF;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(60% 50% at 12% 0%, rgba(124,92,255,0.10), transparent 60%),
+      radial-gradient(50% 45% at 100% 10%, rgba(255,107,157,0.12), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Nunito', sans-serif;
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 60px;
+    overflow-x:hidden;
+  }
+  .scene{ position:relative; width:100%; max-width:560px; z-index:1; }
+  canvas#fx{
+    position:fixed; inset:0; width:100vw; height:100vh;
+    pointer-events:none; z-index:5;
+  }
+  .hidden{ display:none !important; }
+
+  .bg-decor{
+    position:fixed;
+    inset:0;
+    overflow:hidden;
+    z-index:0;
+    pointer-events:none;
+  }
+  .floaty{
+    position:absolute;
+    bottom:-15vh;
+    left:var(--x, 10%);
+    font-size:var(--fs, 28px);
+    opacity:0;
+    filter:blur(0.2px);
+    animation:floatUp var(--dur, 16s) ease-in infinite;
+    animation-delay:var(--delay, 0s);
+  }
+  @keyframes floatUp{
+    0%{ transform:translateY(0) translateX(0) rotate(0deg); opacity:0; }
+    12%{ opacity:0.4; }
+    50%{ transform:translateY(-58vh) translateX(24px) rotate(10deg); }
+    88%{ opacity:0.4; }
+    100%{ transform:translateY(-118vh) translateX(-18px) rotate(-8deg); opacity:0; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bg-decor{ display:none; }
+  }
+
+  .wordmark{
+    font-family:'Fredoka', sans-serif;
+    font-weight:700;
+    font-size:22px;
+    text-align:center;
+    letter-spacing:0.01em;
+    margin-bottom:2px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+  }
+  .wordmark .dot{
+    display:inline-block;
+    width:9px; height:9px;
+    border-radius:50%;
+    background:var(--accent-2);
+    transform:translateY(-6px);
+  }
+  h1.headline{
+    font-family:'Fredoka', sans-serif;
+    font-weight:600;
+    font-size:clamp(26px, 6vw, 34px);
+    line-height:1.2;
+    text-align:center;
+    margin:6px 0 8px;
+  }
+  p.sub{
+    text-align:center;
+    color:#5c5482;
+    font-size:15.5px;
+    line-height:1.5;
+    margin:0 0 28px;
+    padding:0 6px;
+  }
+
+  .section-label{
+    font-family:'Fredoka', sans-serif;
+    font-weight:600;
+    font-size:15px;
+    color:var(--ink);
+    margin:0 0 12px 2px;
+  }
+  .template-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(128px, 1fr));
+    gap:14px;
+    margin-bottom:30px;
+  }
+  .tpl-card{
+    background:var(--card-bg);
+    border:2.5px solid transparent;
+    border-radius:18px;
+    padding:16px 12px;
+    text-align:center;
+    cursor:pointer;
+    box-shadow:0 6px 0 rgba(36,30,78,0.08), 0 6px 16px -8px rgba(36,30,78,0.15);
+    transition:transform .15s cubic-bezier(.3,1.6,.5,1), box-shadow .15s ease, border-color .15s ease;
+    font-family:'Nunito', sans-serif;
+  }
+  .tpl-card:nth-child(2n){ transform:rotate(1.4deg); }
+  .tpl-card:nth-child(3n){ transform:rotate(-1.6deg); }
+  .tpl-card:nth-child(5n){ transform:rotate(0.8deg); }
+  .tpl-card:hover{ transform:translateY(-3px) rotate(0deg) scale(1.03); }
+  .tpl-card.selected{
+    border-color:var(--tpl-color, var(--accent));
+    transform:translateY(-3px) rotate(0deg) scale(1.05);
+    box-shadow:0 8px 0 rgba(36,30,78,0.1), 0 10px 20px -8px rgba(36,30,78,0.2);
+  }
+  .tpl-emoji{ font-size:32px; display:block; margin-bottom:6px; }
+  .tpl-name{ font-weight:800; font-size:14px; }
+
+  .edit-card{
+    background:var(--card-bg);
+    border-radius:22px;
+    padding:24px 22px;
+    box-shadow:0 10px 0 rgba(36,30,78,0.07), 0 16px 30px -14px rgba(36,30,78,0.22);
+    border:2.5px solid var(--accent, #eee);
+  }
+  label{
+    display:block;
+    font-family:'Fredoka', sans-serif;
+    font-weight:500;
+    font-size:13.5px;
+    color:#6a628f;
+    margin:0 0 6px;
+  }
+  .field{ margin-bottom:16px; }
+  .msg-row{ display:flex; justify-content:space-between; align-items:baseline; }
+  .shuffle-btn{
+    background:none; border:none; cursor:pointer;
+    font-family:'Nunito', sans-serif;
+    font-weight:700;
+    font-size:12.5px;
+    color:var(--accent);
+    padding:0; width:auto;
+  }
+  .shuffle-btn:hover{ text-decoration:underline; }
+  input[type=text], textarea{
+    width:100%;
+    background:#FAF7F0;
+    border:2px solid #ECE6D8;
+    border-radius:12px;
+    padding:12px 14px;
+    color:var(--ink);
+    font-family:'Nunito', sans-serif;
+    font-size:15px;
+    resize:vertical;
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  input[type=text]:focus, textarea:focus{ border-color:var(--accent); }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, a.btn:focus-visible{
+    outline:3px solid var(--sun); outline-offset:2px;
+  }
+  textarea{ min-height:92px; }
+
+  .anim-row{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:22px;
+  }
+  .anim-chip{
+    display:flex; align-items:center; gap:5px;
+    padding:8px 12px;
+    border-radius:999px;
+    border:2px solid #ECE6D8;
+    background:#FAF7F0;
+    font-family:'Nunito', sans-serif;
+    font-weight:700;
+    font-size:13px;
+    cursor:pointer;
+    width:auto;
+    transition:transform .12s cubic-bezier(.3,1.6,.5,1), border-color .12s ease, background .12s ease;
+  }
+  .anim-chip:hover{ transform:translateY(-2px); }
+  .anim-chip.active{
+    border-color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 14%, #FAF7F0);
+  }
+
+  button, a.btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    padding:14px 18px;
+    border-radius:14px;
+    border:none;
+    font-family:'Fredoka', sans-serif;
+    font-weight:600;
+    font-size:16px;
+    cursor:pointer;
+    text-decoration:none;
+    box-shadow:0 5px 0 rgba(0,0,0,0.15);
+    transition:transform .1s ease, box-shadow .1s ease, opacity .15s ease;
+  }
+  button:active, a.btn:active{ transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,0.15); }
+  .btn-primary{
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    color:#fff;
+  }
+  .btn-ghost{
+    background:#FAF7F0;
+    color:var(--ink);
+    box-shadow:0 5px 0 rgba(0,0,0,0.06);
+    margin-top:10px;
+    border:2px solid #ECE6D8;
+  }
+
+  .link-row{ display:flex; gap:8px; margin-bottom:8px; }
+  .link-row input{ flex:1; font-size:13px; color:#6a628f; }
+  .link-row button{ width:auto; white-space:nowrap; padding:12px 18px; }
+  .copied-note{
+    font-family:'Fredoka', sans-serif;
+    font-size:13px; color:var(--mint); text-align:center;
+    height:18px; margin:6px 0 16px; font-weight:600;
+  }
+
+  .card-view{ text-align:center; padding-top:6px; }
+  .to-label{
+    font-family:'Fredoka', sans-serif;
+    font-size:14px; color:#6a628f; margin-bottom:38px; font-weight:500;
+  }
+  .badge{
+    width:170px; height:170px;
+    margin:0 auto 26px;
+    border-radius:50%;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    display:flex; align-items:center; justify-content:center;
+    font-size:74px;
+    cursor:pointer;
+    border:none;
+    box-shadow:0 10px 0 rgba(0,0,0,0.12), 0 18px 30px -12px rgba(0,0,0,0.3);
+    animation:idleFloat 3.2s ease-in-out infinite;
+    transition:transform .35s cubic-bezier(.3,1.7,.4,1);
+  }
+  .badge:active{ transform:scale(0.94); }
+  .badge.opened{
+    animation:none;
+    transform:scale(1.08) rotate(-4deg);
+  }
+  @keyframes idleFloat{
+    0%,100%{ transform:translateY(0) rotate(-2deg); }
+    50%{ transform:translateY(-9px) rotate(2deg); }
+  }
+  .hint{
+    font-family:'Fredoka', sans-serif;
+    font-size:14px; color:#6a628f; margin-bottom:8px; font-weight:500;
+  }
+
+  .message-wrap{ margin-top:38px; opacity:0; }
+  .message-wrap.show{ opacity:1; }
+  .message{
+    font-family:'Fredoka', sans-serif;
+    font-weight:500;
+    font-size:clamp(19px, 5vw, 24px);
+    line-height:1.5;
+    color:var(--ink);
+  }
+  .message .word{
+    display:inline-block;
+    opacity:0;
+    transform:translateY(14px) scale(0.7) rotate(-4deg);
+    animation:popIn .55s cubic-bezier(.3,1.7,.4,1) forwards;
+  }
+  @keyframes popIn{
+    to{ opacity:1; transform:translateY(0) scale(1) rotate(0deg); }
+  }
+  .signature{
+    margin-top:20px;
+    font-family:'Nunito', sans-serif;
+    font-weight:800;
+    font-size:15px;
+    color:var(--accent);
+    opacity:0;
+    animation:popIn .5s cubic-bezier(.3,1.7,.4,1) forwards;
+  }
+  .make-own{
+    margin-top:52px;
+    font-size:13px;
+    color:#948bb8;
+    text-align:center;
+  }
+  .make-own a{ color:var(--accent); text-decoration:none; font-weight:700; }
+
+  @media (prefers-reduced-motion: reduce){
+    .badge{ animation:none !important; }
+    .message .word, .signature{ animation:none !important; opacity:1 !important; transform:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fx"></canvas>
+
+<div class="bg-decor" id="bgDecor" aria-hidden="true"></div>
+
+<div class="scene">
+
+  <section id="createView" class="panel">
+    <p class="wordmark">Momento<span class="dot"></span></p>
+    <h1 class="headline">Pick a vibe. Skip the typing.</h1>
+    <p class="sub">Choose a template, tweak it if you want, get a link. No account, no server storing your stuff — the whole card lives inside the link.</p>
+
+    <p class="section-label">1. Pick a template</p>
+    <div class="template-grid" id="templateGrid"></div>
+
+    <p class="section-label">2. Make it yours</p>
+    <div class="edit-card" id="editCard">
+      <div class="field">
+        <label for="toInput">To</label>
+        <input type="text" id="toInput" placeholder="Their name" maxlength="40">
+      </div>
+      <div class="field">
+        <div class="msg-row">
+          <label for="msgInput" style="margin-bottom:0;">Message</label>
+          <button class="shuffle-btn" id="shuffleBtn" type="button">🔀 Try another line</button>
+        </div>
+        <textarea id="msgInput" placeholder="Pick a template above to fill this in..." maxlength="400"></textarea>
+      </div>
+      <div class="field">
+        <label for="fromInput">From</label>
+        <input type="text" id="fromInput" placeholder="Your name">
+      </div>
+      <label>Animation</label>
+      <div class="anim-row" id="animRow"></div>
+      <button class="btn-primary" id="generateBtn">Create my Momento</button>
+    </div>
+  </section>
+
+  <section id="shareView" class="panel hidden">
+    <p class="wordmark">Momento<span class="dot"></span></p>
+    <h1 class="headline">It's ready to send! 🎁</h1>
+    <p class="sub">Copy the link and drop it in a text, DM, or email — whatever they'll actually open.</p>
+    <div class="edit-card">
+      <div class="link-row">
+        <input type="text" id="linkOutput" readonly>
+        <button class="btn-primary" id="copyBtn">Copy</button>
+      </div>
+      <div class="copied-note" id="copiedNote"></div>
+      <button class="btn-ghost" id="previewBtn" type="button">Preview it</button>
+      <button class="btn-ghost" id="resetBtn">Make another</button>
+    </div>
+  </section>
+
+  <section id="cardView" class="panel hidden card-view">
+    <p class="to-label" id="toLabel">A Momento for someone</p>
+
+    <button class="badge" id="badgeBtn" aria-label="Open your Momento"></button>
+
+    <p class="hint" id="hint">Tap the bubble to open it</p>
+
+    <div class="message-wrap" id="messageWrap">
+      <p class="message" id="messageText"></p>
+      <p class="signature" id="signatureText"></p>
+    </div>
+
+    <p class="make-own" id="makeOwnRow">Want to send one too? <a href="javascript:void(0)" id="makeOwnLink">Make a Momento</a></p>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const TEMPLATES = [
+    { id:'birthday', label:'Birthday', emoji:'🎂', color:'#FF6B9D', color2:'#FFD23F', anim:'confetti',
+      msgs:[
+        "Happy birthday! Hope your day is exactly as ridiculous and fun as you are. Let's gooo! 🎉",
+        "Another year of you being a whole legend. Happy birthday — go eat cake, no notes."
+      ] },
+    { id:'congrats', label:'Congrats', emoji:'🎉', color:'#7C5CFF', color2:'#2EC4B6', anim:'fireworks',
+      msgs:[
+        "Congratulations! You worked hard for this and it shows. Honestly, we always knew you had it in you.",
+        "You did the thing! Officially, out loud, congratulations — go celebrate properly."
+      ] },
+    { id:'thanks', label:'Thank You', emoji:'💛', color:'#FFB627', color2:'#FF6B9D', anim:'sparkles',
+      msgs:[
+        "Just a little note to say thank you. You made a bigger difference than you probably realize.",
+        "Thank you for showing up the way you did. It didn't go unnoticed — not even a little."
+      ] },
+    { id:'getwell', label:'Get Well', emoji:'🌻', color:'#2EC4B6', color2:'#FFD23F', anim:'hearts',
+      msgs:[
+        "Sending comfy-blanket energy and zero responsibilities your way. Feel better soon, we miss your chaos!",
+        "Rest up, hydrate, and let people bring you soup. Feeling better is basically your only job right now."
+      ] },
+    { id:'love', label:'Just Because', emoji:'💖', color:'#FF6B9D', color2:'#7C5CFF', anim:'hearts',
+      msgs:[
+        "No occasion, no reason — just wanted to remind you that you're kind of the best. That's the whole message.",
+        "Thinking of you today for absolutely no reason, other than you deserve it."
+      ] },
+    { id:'goodluck', label:'Good Luck', emoji:'🍀', color:'#2EC4B6', color2:'#7C5CFF', anim:'sparkles',
+      msgs:[
+        "You've got this! Sending every good vibe I have your way — go be brilliant.",
+        "Deep breath, you've prepared for this. Go show them what you're made of. Good luck!"
+      ] },
+    { id:'balloons', label:'Celebrate', emoji:'🎈', color:'#7C5CFF', color2:'#FFD23F', anim:'balloons',
+      msgs:[
+        "Cue the balloons — today's a good day to celebrate you, for literally no reason at all.",
+        "Some days just deserve balloons. Today is one of them, and so are you."
+      ] },
+    { id:'blank', label:'Start Blank', emoji:'✏️', color:'#6a628f', color2:'#948bb8', anim:'sparkles',
+      msgs:[ "" ] }
+  ];
+
+  const ANIMATIONS = [
+    { id:'confetti', label:'Confetti', emoji:'🎉' },
+    { id:'fireworks', label:'Fireworks', emoji:'🎆' },
+    { id:'sparkles', label:'Sparkles', emoji:'✨' },
+    { id:'hearts', label:'Hearts', emoji:'💖' },
+    { id:'balloons', label:'Balloons', emoji:'🎈' }
+  ];
+
+  const ANIM_CONFIG = {
+    confetti:  { emojis:['🎉','🎊','✨'], burstCount:64, gravity:0.045, spreadType:'top', continuous:false, sizeRange:[14,22] },
+    fireworks: { emojis:['✨','💥','⭐'], burstCount:22, gravity:0.012, spreadType:'radial', continuous:false, sizeRange:[13,20], multiBurst:3 },
+    sparkles:  { emojis:['✨','⭐','💫'], burstCount:18, gravity:0, spreadType:'twinkle', continuous:true, sizeRange:[11,18] },
+    hearts:    { emojis:['💖','💕','✨'], burstCount:12, gravity:-0.012, spreadType:'rise', continuous:true, sizeRange:[15,22] },
+    balloons:  { emojis:['🎈','🎈','✨'], burstCount:8,  gravity:-0.018, spreadType:'rise', continuous:true, sizeRange:[20,30] }
+  };
+
+  function encodeData(obj){
+    const json = JSON.stringify(obj);
+    return btoa(unescape(encodeURIComponent(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function decodeData(str){
+    try{
+      let s = str.replace(/-/g,'+').replace(/_/g,'/');
+      while(s.length % 4) s += '=';
+      return JSON.parse(decodeURIComponent(escape(atob(s))));
+    }catch(e){ return null; }
+  }
+  function escapeHtml(str){
+    return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function findTemplate(id){ return TEMPLATES.find(t => t.id === id) || TEMPLATES[0]; }
+  function applyTheme(color, color2){
+    document.documentElement.style.setProperty('--accent', color);
+    document.documentElement.style.setProperty('--accent-2', color2);
+  }
+
+  const createView = document.getElementById('createView');
+  const shareView = document.getElementById('shareView');
+  const cardView = document.getElementById('cardView');
+  function showOnly(view){
+    [createView, shareView, cardView].forEach(v => v.classList.add('hidden'));
+    view.classList.remove('hidden');
+  }
+
+  const templateGrid = document.getElementById('templateGrid');
+  let selectedTemplateId = TEMPLATES[0].id;
+  let selectedMsgIndex = 0;
+  let selectedAnim = TEMPLATES[0].anim;
+
+  TEMPLATES.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'tpl-card';
+    card.style.setProperty('--tpl-color', t.color);
+    card.innerHTML = `<span class="tpl-emoji">${t.emoji}</span><span class="tpl-name">${t.label}</span>`;
+    card.addEventListener('click', () => selectTemplate(t.id));
+    card.dataset.id = t.id;
+    templateGrid.appendChild(card);
+  });
+
+  function selectTemplate(id){
+    selectedTemplateId = id;
+    selectedMsgIndex = 0;
+    const t = findTemplate(id);
+    selectedAnim = t.anim;
+    document.querySelectorAll('.tpl-card').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
+    document.getElementById('msgInput').value = t.msgs[0];
+    applyTheme(t.color, t.color2);
+    renderAnimRow();
+  }
+
+  document.getElementById('shuffleBtn').addEventListener('click', () => {
+    const t = findTemplate(selectedTemplateId);
+    if(t.msgs.length < 2) return;
+    selectedMsgIndex = (selectedMsgIndex + 1) % t.msgs.length;
+    document.getElementById('msgInput').value = t.msgs[selectedMsgIndex];
+  });
+
+  const animRow = document.getElementById('animRow');
+  function renderAnimRow(){
+    animRow.innerHTML = '';
+    ANIMATIONS.forEach(a => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'anim-chip' + (a.id === selectedAnim ? ' active' : '');
+      chip.innerHTML = `${a.emoji} ${a.label}`;
+      chip.addEventListener('click', () => {
+        selectedAnim = a.id;
+        renderAnimRow();
+      });
+      animRow.appendChild(chip);
+    });
+  }
+
+  selectTemplate(TEMPLATES[0].id);
+
+  let lastGeneratedData = null;
+
+  document.getElementById('generateBtn').addEventListener('click', () => {
+    const to = document.getElementById('toInput').value.trim() || 'you';
+    const msg = document.getElementById('msgInput').value.trim();
+    const from = document.getElementById('fromInput').value.trim();
+    if(!msg){ document.getElementById('msgInput').focus(); return; }
+
+    const t = findTemplate(selectedTemplateId);
+    const data = { t: to, m: msg, f: from, e: t.emoji, c: t.color, c2: t.color2, a: selectedAnim };
+    lastGeneratedData = data;
+    const encoded = encodeData(data);
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('d', encoded);
+    const finalUrl = url.toString();
+
+    document.getElementById('linkOutput').value = finalUrl;
+    showOnly(shareView);
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const input = document.getElementById('linkOutput');
+    input.select();
+    input.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(input.value).then(() => {
+      const note = document.getElementById('copiedNote');
+      note.textContent = 'Copied to clipboard!';
+      setTimeout(() => note.textContent = '', 1800);
+    }).catch(() => document.execCommand('copy'));
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => window.location.href = window.location.pathname);
+
+  document.getElementById('previewBtn').addEventListener('click', () => {
+    if(!lastGeneratedData) return;
+    renderCard(lastGeneratedData, true);
+    showOnly(cardView);
+  });
+
+  // renders the recipient card. isPreview=true keeps the "back to editing"
+  // affordance instead of the real recipient's "make one" link, and skips
+  // pushing a URL change since we're just previewing in-place.
+  function renderCard(data, isPreview){
+    applyTheme(data.c || '#7C5CFF', data.c2 || '#FF6B9D');
+    document.getElementById('toLabel').textContent = 'A Momento for ' + data.t;
+
+    const badge = document.getElementById('badgeBtn');
+    badge.classList.remove('opened');
+    badge.textContent = data.e || '🎉';
+
+    const msgEl = document.getElementById('messageText');
+    const words = (data.m || '').split(/\s+/);
+    msgEl.innerHTML = words.map((w,i) =>
+      `<span class="word" style="animation-delay:${(i*0.05).toFixed(2)}s">${escapeHtml(w)}&nbsp;</span>`
+    ).join('');
+
+    const sigEl = document.getElementById('signatureText');
+    if(data.f){
+      sigEl.style.display = '';
+      sigEl.textContent = '— ' + data.f;
+      sigEl.style.animationDelay = (words.length*0.05 + 0.25).toFixed(2) + 's';
+    } else {
+      sigEl.style.display = 'none';
+    }
+
+    const hint = document.getElementById('hint');
+    const messageWrap = document.getElementById('messageWrap');
+    hint.style.display = '';
+    messageWrap.classList.remove('show');
+    const animType = ANIM_CONFIG[data.a] ? data.a : 'confetti';
+
+    badge.onclick = () => {
+      badge.classList.add('opened');
+      hint.style.display = 'none';
+      const rect = badge.getBoundingClientRect();
+      triggerAnimation(animType, (rect.left + rect.width/2) * dpr, (rect.top + rect.height/2) * dpr);
+      setTimeout(() => messageWrap.classList.add('show'), 450);
+    };
+
+    const makeOwnRow = document.getElementById('makeOwnRow');
+    if(isPreview){
+      makeOwnRow.innerHTML = '<a href="javascript:void(0)" id="makeOwnLink">← Back to editing</a>';
+      document.getElementById('makeOwnLink').addEventListener('click', () => showOnly(shareView));
+    } else {
+      makeOwnRow.innerHTML = 'Want to send one too? <a href="javascript:void(0)" id="makeOwnLink">Make a Momento</a>';
+      document.getElementById('makeOwnLink').addEventListener('click', () => window.location.href = window.location.pathname);
+    }
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const dParam = params.get('d');
+  const cardData = dParam ? decodeData(dParam) : null;
+
+  if(cardData && cardData.m){
+    renderCard(cardData, false);
+    showOnly(cardView);
+  } else {
+    showOnly(createView);
+  }
+
+  // ambient floating decorations behind the create/share panels
+  (function spawnDecor(){
+    const decor = document.getElementById('bgDecor');
+    const emojis = ['🎈','🎉','✨','💫','🎊','💖'];
+    const count = window.innerWidth < 480 ? 6 : 10;
+    for(let i=0;i<count;i++){
+      const span = document.createElement('span');
+      span.className = 'floaty';
+      span.textContent = emojis[i % emojis.length];
+      span.style.setProperty('--x', (Math.random()*90 + 2) + '%');
+      span.style.setProperty('--fs', (20 + Math.random()*20) + 'px');
+      span.style.setProperty('--dur', (14 + Math.random()*14) + 's');
+      span.style.setProperty('--delay', (-Math.random()*24) + 's');
+      decor.appendChild(span);
+    }
+  })();
+
+  const canvas = document.getElementById('fx');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let ambientType = null;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function resize(){
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function makeParticle(typeId, cfg, ox, oy){
+    const emoji = cfg.emojis[Math.floor(Math.random()*cfg.emojis.length)];
+    const size = (cfg.sizeRange[0] + Math.random()*(cfg.sizeRange[1]-cfg.sizeRange[0])) * dpr;
+    let x, y, vx, vy;
+    switch(cfg.spreadType){
+      case 'top':
+        x = Math.random()*canvas.width; y = -20*dpr;
+        vx = (Math.random()-0.5)*1.6*dpr; vy = (1+Math.random()*2)*dpr;
+        break;
+      case 'radial': {
+        const angle = Math.random()*Math.PI*2;
+        const speed = (1+Math.random()*3.2)*dpr;
+        x = ox; y = oy; vx = Math.cos(angle)*speed; vy = Math.sin(angle)*speed;
+        break;
+      }
+      case 'twinkle':
+        x = Math.random()*canvas.width; y = Math.random()*canvas.height*0.7;
+        vx = 0; vy = 0;
+        break;
+      case 'rise':
+      default:
+        x = ox + (Math.random()-0.5)*160*dpr; y = oy;
+        vx = (Math.random()-0.5)*0.3*dpr; vy = -(0.4+Math.random()*0.7)*dpr;
+        break;
+    }
+    return {
+      x, y, vx, vy, emoji, size,
+      rot: Math.random()*Math.PI*2,
+      rotSpeed: (Math.random()-0.5)*0.12,
+      life:0,
+      maxLife: cfg.spreadType==='twinkle' ? (40+Math.random()*40) : (cfg.spreadType==='top' ? 110+Math.random()*40 : 150+Math.random()*90),
+      gravity: cfg.gravity*dpr,
+      spreadType: cfg.spreadType,
+      swayPhase: Math.random()*Math.PI*2
+    };
+  }
+
+  function burst(typeId, ox, oy){
+    const cfg = ANIM_CONFIG[typeId];
+    for(let i=0;i<cfg.burstCount;i++) particles.push(makeParticle(typeId, cfg, ox, oy));
+  }
+
+  function triggerAnimation(typeId, ox, oy){
+    if(reduceMotion) return;
+    const cfg = ANIM_CONFIG[typeId];
+    if(cfg.multiBurst){
+      for(let i=0;i<cfg.multiBurst;i++){
+        setTimeout(() => burst(typeId, ox + (Math.random()-0.5)*160*dpr, oy - Math.random()*180*dpr), i*380);
+      }
+    } else {
+      burst(typeId, ox, oy);
+    }
+    ambientType = cfg.continuous ? typeId : null;
+    if(ambientType) setTimeout(() => { ambientType = null; }, 9000);
+  }
+
+  let frame = 0;
+  function loop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(ambientType && frame % 8 === 0 && particles.length < 70){
+      const cfg = ANIM_CONFIG[ambientType];
+      const ox = canvas.width/2 + (Math.random()-0.5)*canvas.width*0.5;
+      const oy = canvas.height + 10;
+      particles.push(makeParticle(ambientType, cfg, ox, oy));
+    }
+    particles = particles.filter(p => p.life < p.maxLife);
+    particles.forEach(p => {
+      p.life++;
+      let alpha;
+      if(p.spreadType === 'twinkle'){
+        alpha = Math.sin((p.life/p.maxLife)*Math.PI);
+      } else {
+        p.vy += p.gravity;
+        p.x += p.vx + Math.sin(p.life*0.06 + p.swayPhase)*0.4*dpr;
+        p.y += p.vy;
+        p.rot += p.rotSpeed;
+        alpha = 1 - (p.life/p.maxLife);
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot || 0);
+      ctx.globalAlpha = Math.max(alpha, 0);
+      ctx.font = p.size + 'px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.emoji, 0, 0);
+      ctx.restore();
+    });
+    frame++;
+    requestAnimationFrame(loop);
+  }
+  if(!reduceMotion) requestAnimationFrame(loop);
+})();
+</script>
+
+</body>
+</html>
